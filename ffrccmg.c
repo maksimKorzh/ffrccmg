@@ -24,9 +24,8 @@
 */
 
 #include <stdio.h>
-#include <stdlib.h>
 
-#define KIWIPETE
+//#define KIWIPETE
 
 #define ROOKS -16, -1,  16,  1
 #define BISHOPS -17, -15, 17, 15
@@ -70,117 +69,63 @@ typedef struct {
 
 int engine(MList *mList, int uSrc, int uDst, int uProm) {
     if (mList) mList->count = 0;
-    int src = -1; while (++src < 120) {
-        int pce = board[src];
+    int src, pce, pceType, dir, i, dst, capSq, capPce,
+    oldCastle, oldEp, rookSrc, rookDst, prom, p;
+    src = -1; while (++src < 120) {
+        pce = board[src];
         if (!(pce & side) || (src & 0x88)) continue;
-        int pceType = pce & 7;
-        for (int i = 0; i < 8; i++) {
-            int dir =  offsets[pceType][i];
+        pceType = pce & 7;
+        for (i = 0; i < 8; i++) {
+            dir =  offsets[pceType][i];
             if (!dir) break;
             if (pce == 10) dir *= -1;
-            int dst = src + dir;
+            dst = src + dir;
             while (!(dst & 0x88)) {
-                int capSq = dst;
+                capSq = dst;
                 if (pceType == 2 && dst == ep) capSq ^= 16;
-                int capPce = board[capSq];                
+                capPce = board[capSq];                
                 if (capPce & side) break;
                 if (ep > 0 && board[ep] && ((dst-ep)<2) && ((ep-dst)<2)) return 0;
                 if (pceType == 2 && !(dir&7)!=!capPce) break;                
                 if ((capPce & 7) == 1) return 0;
-                
-                // Make move
-                int oldCastle = castle; int oldEp = ep;
+                oldCastle = castle; oldEp = ep;
                 ep = -1; castle &= board[src + 8]; castle &= board[dst + 8];
                 board[capSq] = 0; board[src] = 0; board[dst] = pce;
-                
-                /*if (pceType == 1 && ((src == 116) || (src == 4))) {
-                    switch(dst) {
-                        case 118: board[117] = 13; board[119] = 0; break;
-                        case 114: board[115] = 13; board[112] = 0; break;
-                        case 6: board[5] = 21; board[7] = 0; break;
-                        case 2: board[3] = 21; board[0] = 0; break;
-                    }
-                }*/
-                
-                if (pceType == 1 && abs(src-dst) == 2) {
-                    int rookSrc = dst > src ? src + 3 : src - 4;
-                    int rookDst = dst > src ? src + 1 : src - 1;
+                rookSrc = -1;
+                if (pceType == 1 && ((src-dst) == 2 || (dst - src) == 2)) {
+                    rookSrc = dst > src ? src + 3 : src - 4;
+                    rookDst = dst > src ? src + 1 : src - 1;    
                     board[rookDst] = board[rookSrc];
                     board[rookSrc] = 0;
-                }
-                
-                
-                if (pceType == 2 && ((dst >> 4) == (side == 8 ? 0 : 7))) {
-                    board[dst] = ((uProm > 0) ? uProm : 6) | side;
-                    for (int p = 6; p > 2; p--)
-                        if (mList) mList->moves[mList->count++] = (Move) {src, dst, p};
-                } else if (mList) mList->moves[mList->count++] = (Move) {src, dst, 0};
-                if (pceType == 2) {
-                    if (((src >> 4) == ((side == 8) ? 6 : 1)) &&
-                       ((dst >> 4) == ((side == 8) ? 4 : 3))) ep = dst ^ 16;   
-                } else if (pceType == 1) {
-                    if (src == 116) {
-                        if (dst == 118) ep = 117;
-                        if (dst == 114) ep = 115;
-                    } else if (src == 4) {
-                        if (dst == 6) ep = 5;
-                        if (dst == 2) ep = 3;
-                    }
-                }
-
-                // Leave move on board
+                } prom = pceType == 2 && (dst >> 4) == (side == 8 ? 0 : 7);
+                if (prom) board[dst] = (uProm > 0 ? uProm : 6) | side;
+                if (mList) {
+                    if (prom) for (p = 6; p > 2; p--)
+                        mList->moves[mList->count++] = (Move) {src, dst, p};
+                    else mList->moves[mList->count++] = (Move) {src, dst, 0};
+                } if (pceType == 2 &&
+                  (src >> 4) == (side == 8 ? 6 : 1) && (dst >> 4) == ((src >> 4) ^ 2)) ep = dst ^ 16;
+                else if (pceType == 1 && ((src-dst) == 2 || (dst - src) == 2)) ep = dst + (dst > src ? -1 : 1);
                 if (src == uSrc && dst == uDst) { side = 24 - side; return -1; }
-                
-                // Take back
                 castle = oldCastle; ep = oldEp;
                 board[dst] = 0; board[src] = pce; board[capSq] = capPce;
-                
-                /*if (pceType == 1 && ((src == 116) || (src == 4))) {
-                    switch(dst) {
-                        case 118: board[119] = 13; board[117] = 0; break;
-                        case 114: board[112] = 13; board[115] = 0; break;
-                        case 6: board[7] = 21; board[5] = 0; break;
-                        case 2: board[0] = 21; board[3] = 0; break;
-                    }
-                }*/
-                
-                if (pceType == 1 && abs(src-dst) == 2) {
-                    int rookSrc = dst > src ? src + 3 : src - 4;
-                    int rookDst = dst > src ? src + 1 : src - 1;
+                if (rookSrc >= 0) {
                     board[rookSrc] = board[rookDst];
                     board[rookDst] = 0;
-                }
-                
-                // Generate double pawn push
-                if (pceType == 2) {
-                    if ((src >> 4) != ((side == 8) ? 6 : 1)) break;
-                    if ((dst >> 4) != ((side == 8) ? 5 : 2)) break;
-                }
-                
-                // Generate castling
+                } if (pceType == 2 &&
+                ((src >> 4) != (side == 8 ? 6 : 1) || (dst >> 4) != ((src >> 4) ^ 3))) break;
                 else if (pceType == 1) {
-                    if ((dir != 1) && (dir != -1)) break;
-                    if (dir == 1) {
-                        if (board[src + 2]) break;
-                        if (side == 8 && !(castle & 1)) break;
-                        if (side == 16 && !(castle & 4)) break;
-                    } if (dir == -1) {
-                        if (board[src - 2]) break;
-                        if (board[src - 3]) break;
-                        if (side == 8 && !(castle & 2)) break;
-                        if (side == 16 && !(castle & 8)) break;
-                    } if (src != ((side == 8) ? 116: 4)) break;
-                    if (abs(src-dst) > 1) break;
-                }
-                
-                if (capPce & (24 - side)) break;
+                    if ((dir != 1 && dir != -1) || src != (side == 8 ? 116 : 4) || ((src-dst) > 1 || (dst-src) > 1) ||
+                        board[src+dir*2] || (dir < 0 && board[src-3]) ||
+                        !(castle & ((dir < 0 ? 2 : 1) << (side == 8 ? 0 : 2)))) break;
+                } if (capPce & (24 - side)) break;
                 if (!(pceType & 4) && pceType != 2 && pceType != 1) break;
                 dst += dir;
             }
         }
     } return 1;
 }
-        
+
 void print() {
   for (int row = 0; row < 8; row++) {
       for (int col = 0; col < 8; col++) {
@@ -221,7 +166,7 @@ int main() {
     board[120] = 13; board[124] = 12; board[127] = 14;
     #endif
 
-    perft(4);
+    perft(6);
     print();  
     return 0;
 }
