@@ -157,6 +157,7 @@ void perft(int depth) {
 
 int main() {
     #ifndef KIWIPETE
+    for (int i = 0; i < 128; i++) board[i] = 15;
     int i = 8; while (i--) {
         int white[] = {13, 11, 12, 14, 9, 12, 11, 13};
         board[i] = (board[i+112] = white[i])+8;
