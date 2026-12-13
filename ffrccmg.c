@@ -93,8 +93,9 @@ int engine(MList *mList, int uSrc, int uDst, int uProm) {
                 board[capSq] = 0; board[src] = 0; board[dst] = pce;
                 rookSrc = -1;
                 if (pceType == 1 && ((src-dst) == 2 || (dst - src) == 2)) {
+                    ep = dst + (dst > src ? -1 : 1);
                     rookSrc = dst > src ? src + 3 : src - 4;
-                    rookDst = dst > src ? src + 1 : src - 1;    
+                    rookDst = dst > src ? src + 1 : src - 1;
                     board[rookDst] = board[rookSrc];
                     board[rookSrc] = 0;
                 } prom = pceType == 2 && (dst >> 4) == (side == 8 ? 0 : 7);
@@ -104,8 +105,7 @@ int engine(MList *mList, int uSrc, int uDst, int uProm) {
                         mList->moves[mList->count++] = (Move) {src, dst, p};
                     else mList->moves[mList->count++] = (Move) {src, dst, 0};
                 } if (pceType == 2 &&
-                  (src >> 4) == (side == 8 ? 6 : 1) && (dst >> 4) == ((src >> 4) ^ 2)) ep = dst ^ 16;
-                else if (pceType == 1 && ((src-dst) == 2 || (dst - src) == 2)) ep = dst + (dst > src ? -1 : 1);
+                (src >> 4) == (side == 8 ? 6 : 1) && (dst >> 4) == ((src >> 4) ^ 2)) ep = dst ^ 16;
                 if (src == uSrc && dst == uDst) { side = 24 - side; return -1; }
                 castle = oldCastle; ep = oldEp;
                 board[dst] = 0; board[src] = pce; board[capSq] = capPce;
